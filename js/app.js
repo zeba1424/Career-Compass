@@ -95,14 +95,27 @@ function startQuiz() {
   })();
 }
 
-// ----- Contact validation -----
-function submitContact(e) {
+// ----- Contact form (sends real messages) -----
+async function submitContact(e) {
   e.preventDefault();
   const n = $('#cn').value.trim(), m = $('#ce').value.trim(), t = $('#cm').value.trim();
+  const okE = /^\S+@\S+\.\S+$/.test(m);
   $('#en').textContent = n.length < 2 ? 'Please enter your name.' : '';
-  $('#ee').textContent = /^\S+@\S+\.\S+$/.test(m) ? '' : 'Please enter a valid email.';
+  $('#ee').textContent = okE ? '' : 'Please enter a valid email.';
   $('#em').textContent = t.length < 10 ? 'Message must be at least 10 characters.' : '';
-  $('#cs').textContent = (n.length >= 2 && /^\S+@\S+\.\S+$/.test(m) && t.length >= 10) ? 'Thank you! (Demo form – nothing was sent.)' : '';
+  if (n.length < 2 || !okE || t.length < 10) { $('#cs').textContent = ''; return; }
+  const out = $('#cs');
+  if (FORM_ENDPOINT) {                       // Option A: Formspree delivers to your email
+    out.textContent = 'Sending…';
+    try {
+      const r = await fetch(FORM_ENDPOINT, {method: 'POST', headers: {'Content-Type': 'application/json', 'Accept': 'application/json'}, body: JSON.stringify({name: n, email: m, message: t})});
+      if (!r.ok) throw new Error();
+      out.textContent = 'Thank you! Your message has been sent. We will reply to your email.'; $('#cf').reset();
+    } catch (err) { out.innerHTML = '<span class="err">Sorry, the message could not be sent. Please try again later.</span>'; }
+  } else if (CONTACT_EMAIL) {                // Option B: opens the visitor's email app
+    location.href = `mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent('Career Compass query from ' + n)}&body=${encodeURIComponent(t + '\n\nFrom: ' + n + ' (' + m + ')')}`;
+    out.textContent = 'Your email app should open. Press Send there to deliver your message.';
+  } else { out.innerHTML = '<span class="err">Contact is not set up yet. The site owner must add an email in data.js.</span>'; }
 }
 
 // ----- Global events -----
